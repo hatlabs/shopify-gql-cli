@@ -112,7 +112,7 @@ def _run_repl(ctx: CliContext):
         "inventory levels": "List inventory levels",
         "inventory adjust": "Adjust inventory quantity",
         "inventory set": "Set inventory quantity",
-        "graphql <query>": "Execute raw GraphQL",
+        "query <query>": "Execute raw GraphQL",
         "help": "Show this help",
         "quit / exit": "Exit the REPL",
     }
@@ -634,6 +634,11 @@ def graphql_execute(ctx, query, variables):
 
     # Always output as JSON for raw queries — the structure is unpredictable
     click.echo(json.dumps(data, indent=2, default=str))
+
+
+# `query` is the name callers guess for `graphql execute`.
+graphql_cmd.add_command(graphql_execute, "query")
+cli.add_command(graphql_execute, "query")
 
 
 # ---------------------------------------------------------------------------

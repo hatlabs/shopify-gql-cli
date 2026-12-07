@@ -83,6 +83,13 @@ shopify-gql-cli graphql execute \
   -v '{"id": "gid://shopify/Product/12345"}'
 ```
 
+`query` is an alias of `graphql execute`, both at the top level and inside the `graphql` group:
+
+```bash
+shopify-gql-cli query '{ shop { name currencyCode } }'
+shopify-gql-cli graphql query '{ shop { name currencyCode } }'
+```
+
 ### Interactive REPL
 
 Run without a subcommand to enter the REPL:
