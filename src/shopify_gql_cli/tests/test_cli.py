@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
-from shopify_gql_cli.cli import cli
+from shopify_gql_cli.cli import CliContext, _run_repl, cli
 
 QUERY = "query($id: ID!) { product(id: $id) { title } }"
 VARIABLES = '{"id": "gid://shopify/Product/1"}'
@@ -58,3 +58,58 @@ def test_help_lists_query_command(group):
     help_text = CliRunner().invoke(cli, [*group, "--help"]).output
 
     assert re.search(r"^\s+query\s", help_text, re.MULTILINE), help_text
+
+
+class ScriptedSkin:
+    """ReplSkin stand-in that feeds fixed input lines, then ends the session."""
+
+    def __init__(self, lines):
+        self.lines = iter(lines)
+        self.errors = []
+
+    def __call__(self, *_args, **_kwargs):
+        return self
+
+    def print_banner(self):
+        pass
+
+    def print_goodbye(self):
+        pass
+
+    def create_prompt_session(self):
+        return None
+
+    def get_input(self, _session):
+        try:
+            return next(self.lines)
+        except StopIteration:
+            raise EOFError from None
+
+    def error(self, message):
+        self.errors.append(message)
+
+
+def run_repl(lines):
+    skin = ScriptedSkin(lines)
+    with patch("shopify_gql_cli.utils.repl_skin.ReplSkin", skin):
+        _run_repl(CliContext(json_output=False, store=None, token=None))
+    return skin
+
+
+def test_repl_runs_quoted_query_containing_spaces(execute_raw):
+    raw, client = execute_raw
+
+    skin = run_repl([f"query '{QUERY}' -v '{VARIABLES}'"])
+
+    assert skin.errors == []
+    raw.assert_called_once_with(client, QUERY, variables=json.loads(VARIABLES))
+
+
+def test_repl_reports_unbalanced_quotes(execute_raw):
+    raw, _ = execute_raw
+
+    skin = run_repl(["query '{ shop { name } }"])
+
+    assert len(skin.errors) == 1
+    assert "No closing quotation" in skin.errors[0]
+    raw.assert_not_called()

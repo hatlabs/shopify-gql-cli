@@ -1,6 +1,7 @@
 """Shopify Admin GraphQL API CLI — Click-based command interface with REPL."""
 
 import json
+import shlex
 import sys
 
 import click
@@ -112,8 +113,9 @@ def _run_repl(ctx: CliContext):
         "inventory levels": "List inventory levels",
         "inventory adjust": "Adjust inventory quantity",
         "inventory set": "Set inventory quantity",
-        "query <query>": "Execute raw GraphQL",
+        "query '<query>'": "Execute raw GraphQL",
         "help": "Show this help",
+        "quoting": "Quote arguments with spaces; use \"...\" if they contain '",
         "quit / exit": "Exit the REPL",
     }
 
@@ -136,7 +138,11 @@ def _run_repl(ctx: CliContext):
             continue
 
         # Parse and dispatch via Click
-        args = line.split()
+        try:
+            args = shlex.split(line)
+        except ValueError as e:
+            skin.error(str(e))
+            continue
         if ctx.json_output:
             args = ["--json"] + args
 
