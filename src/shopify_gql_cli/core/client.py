@@ -31,7 +31,7 @@ class ShopifyClient:
 
     store: str
     token: str
-    api_version: str = "2026-01"
+    api_version: str = "2027-01"
 
     @property
     def endpoint(self) -> str:

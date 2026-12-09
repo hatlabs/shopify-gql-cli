@@ -56,7 +56,7 @@ class TestMakeClient:
 class TestShopifyClient:
     def test_endpoint_url(self):
         client = ShopifyClient(store="test.myshopify.com", token="shpat_xxx")
-        assert client.endpoint == "https://test.myshopify.com/admin/api/2026-01/graphql.json"
+        assert client.endpoint == "https://test.myshopify.com/admin/api/2027-01/graphql.json"
 
     def test_custom_api_version(self):
         client = ShopifyClient(
