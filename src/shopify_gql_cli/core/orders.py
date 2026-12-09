@@ -1,6 +1,6 @@
 """Order queries and mutations."""
 
-from shopify_gql_cli.core.client import ShopifyClient
+from shopify_gql_cli.core.client import ShopifyAPIError, ShopifyClient
 
 LIST_ORDERS_QUERY = """
 query($first: Int!, $after: String, $query: String) {
@@ -166,7 +166,11 @@ def cancel_order(
     if staff_note:
         variables["staffNote"] = staff_note
     result = client.execute(CANCEL_ORDER_MUTATION, variables)
-    return result["data"]["orderCancel"]
+    payload = result["data"]["orderCancel"]
+    if payload["orderCancelUserErrors"]:
+        errors = "; ".join(e["message"] for e in payload["orderCancelUserErrors"])
+        raise ShopifyAPIError(f"Order cancel failed: {errors}")
+    return payload
 
 
 def close_order(client: ShopifyClient, order_id: str) -> dict:

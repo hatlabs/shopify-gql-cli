@@ -180,3 +180,21 @@ class TestCancelOrder:
     def test_staff_note_passed(self):
         _, variables = self._capture(reason="STAFF", staff_note="dup order")
         assert variables["staffNote"] == "dup order"
+
+    def test_user_errors_raise(self):
+        from shopify_gql_cli.core.client import ShopifyAPIError
+        from shopify_gql_cli.core.orders import cancel_order
+
+        client = MagicMock()
+        client.execute.return_value = {
+            "data": {
+                "orderCancel": {
+                    "job": None,
+                    "orderCancelUserErrors": [
+                        {"field": ["orderId"], "message": "Order does not exist", "code": "NOT_FOUND"}
+                    ],
+                }
+            }
+        }
+        with pytest.raises(ShopifyAPIError, match="Order cancel failed: Order does not exist"):
+            cancel_order(client, "999", reason="OTHER")

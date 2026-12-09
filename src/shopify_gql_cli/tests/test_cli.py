@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from shopify_gql_cli.cli import CliContext, _run_repl, cli
+from shopify_gql_cli.core.client import ShopifyAPIError
 
 QUERY = "query($id: ID!) { product(id: $id) { title } }"
 VARIABLES = '{"id": "gid://shopify/Product/1"}'
@@ -147,3 +148,22 @@ def test_orders_cancel_rejects_unknown_reason(cancel_order):
 
     assert result.exit_code == 2
     cancel_order.assert_not_called()
+
+
+def test_orders_cancel_fails_on_user_errors():
+    with patch("shopify_gql_cli.cli.make_client") as make_client:
+        make_client.return_value.execute.return_value = {
+            "data": {
+                "orderCancel": {
+                    "job": None,
+                    "orderCancelUserErrors": [
+                        {"field": ["orderId"], "message": "Order does not exist", "code": "NOT_FOUND"}
+                    ],
+                }
+            }
+        }
+        result = CliRunner().invoke(cli, ["orders", "cancel", "999", "--reason", "other"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, ShopifyAPIError)
+    assert "Order does not exist" in str(result.exception)

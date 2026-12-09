@@ -102,7 +102,7 @@ def _run_repl(ctx: CliContext):
         "shop locations": "List locations",
         "orders list": "List orders (--first N --query Q)",
         "orders get <id>": "Get order details",
-        "orders cancel <id>": "Cancel an order",
+        "orders cancel <id>": "Cancel an order (--reason R)",
         "orders close <id>": "Close an order",
         "products list": "List products",
         "products get <id>": "Get product details",
