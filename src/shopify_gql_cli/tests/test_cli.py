@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from shopify_gql_cli.cli import CliContext, _run_repl, cli
+from shopify_gql_cli.core.client import ShopifyAPIError
 
 QUERY = "query($id: ID!) { product(id: $id) { title } }"
 VARIABLES = '{"id": "gid://shopify/Product/1"}'
@@ -113,3 +114,56 @@ def test_repl_reports_unbalanced_quotes(execute_raw):
     assert len(skin.errors) == 1
     assert "No closing quotation" in skin.errors[0]
     raw.assert_not_called()
+
+
+@pytest.fixture
+def cancel_order():
+    with (
+        patch("shopify_gql_cli.cli.make_client"),
+        patch(
+            "shopify_gql_cli.cli.orders.cancel_order",
+            return_value={"job": None, "orderCancelUserErrors": []},
+        ) as cancel,
+    ):
+        yield cancel
+
+
+def test_orders_cancel_passes_reason_upper_cased(cancel_order):
+    result = CliRunner().invoke(cli, ["orders", "cancel", "123", "--reason", "customer"])
+
+    assert result.exit_code == 0, result.output
+    assert cancel_order.call_args.kwargs["reason"] == "CUSTOMER"
+
+
+def test_orders_cancel_requires_reason(cancel_order):
+    result = CliRunner().invoke(cli, ["orders", "cancel", "123"])
+
+    assert result.exit_code == 2
+    assert "--reason" in result.output
+    cancel_order.assert_not_called()
+
+
+def test_orders_cancel_rejects_unknown_reason(cancel_order):
+    result = CliRunner().invoke(cli, ["orders", "cancel", "123", "--reason", "bored"])
+
+    assert result.exit_code == 2
+    cancel_order.assert_not_called()
+
+
+def test_orders_cancel_fails_on_user_errors():
+    with patch("shopify_gql_cli.cli.make_client") as make_client:
+        make_client.return_value.execute.return_value = {
+            "data": {
+                "orderCancel": {
+                    "job": None,
+                    "orderCancelUserErrors": [
+                        {"field": ["orderId"], "message": "Order does not exist", "code": "NOT_FOUND"}
+                    ],
+                }
+            }
+        }
+        result = CliRunner().invoke(cli, ["orders", "cancel", "999", "--reason", "other"])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, ShopifyAPIError)
+    assert "Order does not exist" in str(result.exception)
