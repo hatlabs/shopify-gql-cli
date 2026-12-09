@@ -77,12 +77,12 @@ query($id: ID!) {
 """
 
 CANCEL_ORDER_MUTATION = """
-mutation($orderId: ID!, $reason: OrderCancelReason, $notifyCustomer: Boolean, $refund: Boolean, $restock: Boolean, $staffNote: String) {
+mutation($orderId: ID!, $reason: OrderCancelReason!, $notifyCustomer: Boolean, $refundMethod: OrderCancelRefundMethodInput, $restock: Boolean!, $staffNote: String) {
   orderCancel(
     orderId: $orderId
     reason: $reason
     notifyCustomer: $notifyCustomer
-    refund: $refund
+    refundMethod: $refundMethod
     restock: $restock
     staffNote: $staffNote
   ) {
@@ -147,22 +147,22 @@ def get_order(client: ShopifyClient, order_id: str) -> dict:
 def cancel_order(
     client: ShopifyClient,
     order_id: str,
-    reason: str | None = None,
+    reason: str,
     notify_customer: bool = False,
     refund: bool = True,
     restock: bool = True,
     staff_note: str | None = None,
 ) -> dict:
-    """Cancel an order."""
+    """Cancel an order, refunding to the original payment methods when refund is set."""
     gid = _ensure_gid(order_id, "Order")
     variables: dict = {
         "orderId": gid,
+        "reason": reason,
         "notifyCustomer": notify_customer,
-        "refund": refund,
         "restock": restock,
     }
-    if reason:
-        variables["reason"] = reason
+    if refund:
+        variables["refundMethod"] = {"originalPaymentMethodsRefund": True}
     if staff_note:
         variables["staffNote"] = staff_note
     result = client.execute(CANCEL_ORDER_MUTATION, variables)

@@ -295,7 +295,13 @@ def orders_get(ctx, order_id):
 
 @orders_cmd.command("cancel")
 @click.argument("order_id")
-@click.option("--reason", default=None, help="Cancellation reason (CUSTOMER, DECLINED, FRAUD, INVENTORY, OTHER, STAFF).")
+@click.option(
+    "--reason",
+    required=True,
+    type=click.Choice(["CUSTOMER", "DECLINED", "FRAUD", "INVENTORY", "OTHER", "STAFF"], case_sensitive=False),
+    callback=lambda _ctx, _param, value: value.upper(),
+    help="Cancellation reason.",
+)
 @click.option("--notify/--no-notify", default=False, help="Notify customer.")
 @click.option("--staff-note", default=None, help="Internal staff note.")
 @pass_ctx

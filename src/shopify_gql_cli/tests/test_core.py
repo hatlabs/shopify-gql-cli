@@ -142,3 +142,41 @@ class TestListOrdersQuery:
 
     def test_name_query_with_explicit_status(self):
         assert self._capture("status:open name:#A2488") == "status:open name:#A2488"
+
+
+class TestCancelOrder:
+    """cancel_order must send arguments valid for orderCancel in the pinned API version."""
+
+    def _capture(self, **kwargs) -> tuple[str, dict]:
+        from shopify_gql_cli.core.orders import cancel_order
+
+        client = MagicMock()
+        client.execute.return_value = {"data": {"orderCancel": {"job": None, "orderCancelUserErrors": []}}}
+        cancel_order(client, "123", **kwargs)
+        return client.execute.call_args[0]
+
+    def test_mutation_declares_required_arguments(self):
+        query, _ = self._capture(reason="CUSTOMER")
+        assert "$reason: OrderCancelReason!" in query
+        assert "$restock: Boolean!" in query
+        assert "$refund:" not in query
+        assert "refundMethod: $refundMethod" in query
+
+    def test_refund_maps_to_original_payment_method(self):
+        _, variables = self._capture(reason="CUSTOMER")
+        assert variables == {
+            "orderId": "gid://shopify/Order/123",
+            "reason": "CUSTOMER",
+            "notifyCustomer": False,
+            "restock": True,
+            "refundMethod": {"originalPaymentMethodsRefund": True},
+        }
+
+    def test_no_refund_omits_refund_method(self):
+        _, variables = self._capture(reason="OTHER", refund=False, restock=False)
+        assert "refundMethod" not in variables
+        assert variables["restock"] is False
+
+    def test_staff_note_passed(self):
+        _, variables = self._capture(reason="STAFF", staff_note="dup order")
+        assert variables["staffNote"] == "dup order"
